@@ -164,16 +164,16 @@ enum HistoryStore {
     }
 
     /// Sinkron di main: tulis JSON + salin denah (selagi izin file aktif). Cepat.
-    static func writeMeta(_ saved: SavedAnalysis, folder: String, floorPlanSource: URL?) {
+    static func writeMeta(_ saved: SavedAnalysis, folder: String, floorPlanSource: URL?) throws {
         let dir = folderURL(folder)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if let src = floorPlanSource, let name = saved.floorPlanFile {
-            try? FileManager.default.copyItem(at: src, to: dir.appendingPathComponent(name))
+            try FileManager.default.copyItem(at: src, to: dir.appendingPathComponent(name))
         }
-        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted]
-        if let data = try? enc.encode(saved) {
-            try? data.write(to: dir.appendingPathComponent("result.json"))
-        }
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted]
+        let data = try enc.encode(saved)
+        try data.write(to: dir.appendingPathComponent("result.json"), options: .atomic)
     }
 
     /// Async (detached): unduh artifact video/heatmap dari server ke folder app.

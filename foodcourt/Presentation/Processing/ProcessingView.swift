@@ -90,7 +90,7 @@ struct ProcessingView: View {
                                                          zones: session.customZones) { preparationMessage = $0 }
                     preparationMessage = nil
                     session.jobId = result.jobId
-                    await saveToHistory(result)
+                    try await saveToHistory(result)
                     session.result = result
                     progress = 1
                     for i in stages.indices { stages[i].state = .done }
@@ -102,11 +102,11 @@ struct ProcessingView: View {
         }
     }
 
-    private func saveToHistory(_ result: AnalysisResult) async {
+    private func saveToHistory(_ result: AnalysisResult) async throws {
         let folder = UUID().uuidString
         let saved = SavedAnalysis(from: session, result: result)
         let floorSrc = session.usesScaledCanvas ? nil : session.floorPlanURL
-        HistoryStore.writeMeta(saved, folder: folder, floorPlanSource: floorSrc)
+        try HistoryStore.writeMeta(saved, folder: folder, floorPlanSource: floorSrc)
 
         var arts: [(name: String, url: URL)] = []
         if let u = result.heatmapURL, let f = saved.heatmapFile { arts.append((f, u)) }
@@ -120,7 +120,7 @@ struct ProcessingView: View {
         let rec = AnalysisRecord(from: session, result: result)
         rec.folder = folder
         modelContext.insert(rec)
-        try? modelContext.save()
+        try modelContext.save()
         session.historyFolder = folder   // agar edit zona di Hasil ikut tersimpan
 
         let artsCopy = arts
