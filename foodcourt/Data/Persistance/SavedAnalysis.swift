@@ -36,6 +36,7 @@ struct SavedAnalysis: Codable {
     /// Opsional agar riwayat yang dibuat sebelum data observasi/zona custom tetap dapat dibuka.
     var observations: [[Double]]?
     var heatmapGrid: HeatmapGrid? = nil
+    var runMetadata: AnalysisRunMetadata?
     var customZones: [SCustomZone]?
     var identityQuality: SIdentityQuality?
     // artifact (nama file relatif di dalam folder; nil kalau tak ada)
@@ -101,6 +102,7 @@ extension SavedAnalysis {
             return SPath(hue: p.hue, pts: pts)
         }
         heatmapGrid = r.heatmapGrid
+        runMetadata = r.runMetadata
         observations = r.observations.map { [Double($0.trackId), Double($0.point.x), Double($0.point.y), $0.t] }
         customZones = s.customZones.map { SCustomZone(id: $0.id, name: $0.name, x: $0.rect.minX, y: $0.rect.minY,
                                                       w: $0.rect.width, h: $0.rect.height, color: $0.colorHex) }
@@ -145,6 +147,7 @@ struct LoadedAnalysis {
     var usesScaledCanvas: Bool
     var floorPlanURL: URL?
     var cameraCount: Int
+    var startSec: Double
     var durationSec: Double
     var floorBounds: FloorBounds = FloorBounds()
     var tables: [TableAnnotation]
@@ -267,7 +270,11 @@ struct HistoryStore {
             observations: (s.observations ?? []).compactMap {
                 $0.count >= 4 ? TrackObservation(trackId: Int($0[0]), point: CGPoint(x: $0[1], y: $0[2]), t: $0[3]) : nil
             },
-            heatmapGrid: s.heatmapGrid
+            heatmapGrid: s.heatmapGrid,
+            rawFiles: Dictionary(uniqueKeysWithValues: RawAnalysisFile.allCases.compactMap { artifact in
+                fileURL(artifact.rawValue).map { (artifact, $0) }
+            }),
+            runMetadata: s.runMetadata
         )
         let customZones = (loadZones(folder: folder) ?? (s.customZones ?? []).map {
             CustomZone(id: $0.id ?? UUID(), name: $0.name,
@@ -282,6 +289,7 @@ struct HistoryStore {
             usesScaledCanvas: s.usesScaledCanvas,
             floorPlanURL: fileURL(s.floorPlanFile),
             cameraCount: s.cameraCount,
+            startSec: s.startSec,
             durationSec: s.durationSec,
             floorBounds: s.floorBounds ?? FloorBounds(),
             tables: (s.tables ?? []).map {

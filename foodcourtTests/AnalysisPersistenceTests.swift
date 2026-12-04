@@ -131,6 +131,37 @@ final class AnalysisPersistenceTests: XCTestCase {
         XCTAssertNil(receiverStore.folderURL(".."))
     }
 
+    func testRawExportUsesTrajectoryFilesFromPortableHistory() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let historyRoot = root.appendingPathComponent("history", isDirectory: true)
+        let store = HistoryStore(access: HistoryFolderAccess(historyRoot))
+        let saved = try JSONDecoder().decode(SavedAnalysis.self, from: metadata)
+        let folder = UUID().uuidString
+        try store.writeMeta(saved, folder: folder, floorPlanSource: nil)
+        let trajectory = Data("t,id,x,y,identityScore,identityLevel\n0,1,3,4,,singleCamera\n".utf8)
+        let directory = try XCTUnwrap(store.folderURL(folder))
+        try trajectory.write(to: directory.appendingPathComponent("trajectories.csv"))
+
+        let result = try XCTUnwrap(store.load(folder: folder)?.result)
+        let files = RawAnalysisExport.files(for: AnalysisSession(), result: result)
+        XCTAssertEqual(files.keys.sorted(), ["trajectories.csv"])
+        let archive = root.appendingPathComponent("report.zip")
+        try await RawAnalysisExport.write(to: archive, analysisJSON: metadata,
+                                          summaryCSV: Data("totalVisitors\n42\n".utf8), files: files)
+
+        let unpacked = root.appendingPathComponent("unpacked")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = ["-x", "-k", archive.path, unpacked.path]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        let report = unpacked.appendingPathComponent("report")
+        XCTAssertEqual(try Data(contentsOf: report.appendingPathComponent("trajectories.csv")), trajectory)
+        XCTAssertEqual(try Data(contentsOf: report.appendingPathComponent("analysis.json")), metadata)
+    }
+
     func testRecoveryPreservesExistingRecordsAndReportsBrokenJSON() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

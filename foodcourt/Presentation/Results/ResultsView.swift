@@ -30,6 +30,8 @@ struct ResultsView: View {
     @Environment(Sidecar.self) private var sidecar
     @State private var reloadingVisual = false
     @State private var reloadMessage: String?
+    @State private var rawExportMessage: String?
+    @State private var exportingRawData = false
     @State private var visual: ResultVisual = .boundingBox
 
     // Data: hasil engine bila ada, kalau tidak pakai contoh.
@@ -127,6 +129,9 @@ struct ResultsView: View {
         .alert("Visualization", isPresented: Binding(get: { reloadMessage != nil }, set: { if !$0 { reloadMessage = nil } })) {
             Button("OK") { reloadMessage = nil }
         } message: { Text(reloadMessage ?? "") }
+        .alert("Raw Data Export", isPresented: Binding(get: { rawExportMessage != nil }, set: { if !$0 { rawExportMessage = nil } })) {
+            Button("OK") { rawExportMessage = nil }
+        } message: { Text(rawExportMessage ?? "") }
         .onChange(of: session.customZones) { _, zones in
             if let folder = session.historyFolder { session.historyStore?.saveZones(folder: folder, zones) }
         }
@@ -152,12 +157,15 @@ struct ResultsView: View {
                 .buttonStyle(.bordered).controlSize(.large)
             }
             Menu {
+                Button("Export Raw Data…", systemImage: "square.and.arrow.up") { exportRawData() }
+                    .disabled(exportingRawData)
+                Divider()
                 Button("Reload Detail Path Simulation") { reloadVisualization(path: true) }
                 Button("Reload Heatmap") { reloadVisualization(path: false) }
             } label: { Image(systemName: "ellipsis.circle") }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .accessibilityLabel("Visualization options")
+            .accessibilityLabel("Analysis options")
             .fixedSize()
             .disabled(session.result == nil || reloadingVisual)
             Button("Export", systemImage: "square.and.arrow.up") { exportBundle() }
@@ -274,7 +282,38 @@ struct ResultsView: View {
         save(name: name + ".zip", type: .zip, data: data)
     }
 
-    private func buildJSON() -> Data? {
+    private func exportRawData() {
+        guard let result = session.result, !exportingRawData else { return }
+        let files = RawAnalysisExport.files(for: session, result: result)
+        let trajectoryAvailable = files[RawAnalysisFile.trajectoryCSV.rawValue] != nil ||
+            files[RawAnalysisFile.trajectoryParquet.rawValue] != nil
+        guard let json = buildJSON(rawFiles: files.keys.sorted()),
+              let csv = buildCSV().data(using: .utf8) else {
+            rawExportMessage = "The analysis data could not be prepared for export."
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(defaultName())_raw.zip"
+        panel.allowedContentTypes = [.zip]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        exportingRawData = true
+        let historyAccess = session.historyStore?.access
+        Task {
+            defer {
+                withExtendedLifetime(historyAccess) {}
+                exportingRawData = false
+            }
+            do {
+                try await RawAnalysisExport.write(to: destination, analysisJSON: json, summaryCSV: csv, files: files)
+                if !trajectoryAvailable {
+                    rawExportMessage = "The archive was saved. Full trajectories are unavailable for this run."
+                }
+            } catch { rawExportMessage = error.localizedDescription }
+        }
+    }
+
+    private func buildJSON(rawFiles: [String]? = nil) -> Data? {
         guard let r = session.result else { return nil }
         var dict: [String: Any] = [
             "generatedAt": ISO8601DateFormatter().string(from: Date()),
@@ -327,6 +366,39 @@ struct ResultsView: View {
                 pts.append(["x": Double(pt.x), "y": Double(pt.y), "t": t])
             }
             return ["id": i, "hue": p.hue, "points": pts]
+        }
+        if let rawFiles {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            if let metadata = r.runMetadata, let data = try? encoder.encode(metadata) {
+                dict["runMetadata"] = try? JSONSerialization.jsonObject(with: data)
+            }
+            if let grid = r.heatmapGrid, let data = try? encoder.encode(grid) {
+                dict["heatmapGrid"] = try? JSONSerialization.jsonObject(with: data)
+            }
+            dict["occupancy"] = r.occupancy.map { point -> [String: Int] in
+                var row = ["minute": point.minute, "count": point.count]
+                row["second"] = point.second
+                return row
+            }
+            dict["observationsSample"] = r.observations.map {
+                [Double($0.trackId), Double($0.point.x), Double($0.point.y), $0.t]
+            }
+            dict["customZones"] = session.customZones.map { zone -> [String: Any] in
+                let metrics = Foodcourt_zoneMetrics(zone.rect, r.observations)
+                return ["id": zone.id.uuidString, "name": zone.name,
+                        "rect": ["x": zone.rect.minX, "y": zone.rect.minY,
+                                 "w": zone.rect.width, "h": zone.rect.height],
+                        "trackedPeopleInSample": metrics.people, "meanObservedSpanSecInSample": metrics.avgDurSec,
+                        "observationCountInSample": metrics.count]
+            }
+            dict["rawData"] = [
+                "schemaVersion": 1, "files": rawFiles,
+                "trajectoryColumns": ["t", "id", "x", "y", "identityScore", "identityLevel"],
+                "trajectoryUnits": ["t": "seconds relative to the analysis window", "x": "floor metres", "y": "floor metres"],
+                "observationSampleColumns": ["trackId", "xNormalized", "yNormalized", "tSeconds"],
+                "heatmapOrder": "row-major from the top left of the calibrated floor plan"
+            ] as [String: Any]
         }
         return try? JSONSerialization.data(withJSONObject: dict,
                                            options: [.prettyPrinted, .sortedKeys])

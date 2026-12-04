@@ -121,6 +121,7 @@ struct ProcessingView: View {
         if let u = result.pathVideoURL, let f = saved.pathVideoFile { arts.append((f, u)) }
         if let u = result.combinedVideoURL, let f = saved.combinedVideoFile { arts.append((f, u)) }
         if let u = result.fusionDiagnosticsURL, let f = saved.fusionDiagnosticsFile { arts.append((f, u)) }
+        arts.append(contentsOf: result.rawFiles.map { (name: $0.key.rawValue, url: $0.value) })
         for (i, ov) in result.overlayVideos.enumerated() where i < saved.overlays.count {
             arts.append((saved.overlays[i].file, ov.url))
         }

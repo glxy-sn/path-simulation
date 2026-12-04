@@ -64,6 +64,8 @@ struct AnalysisResult {
     var fusionDiagnosticsURL: URL?
     var observations: [TrackObservation] = []
     var heatmapGrid: HeatmapGrid? = nil
+    var rawFiles: [RawAnalysisFile: URL] = [:]
+    var runMetadata: AnalysisRunMetadata?
     var preparedVisuals: PreparedResultVisuals? = nil
 }
 

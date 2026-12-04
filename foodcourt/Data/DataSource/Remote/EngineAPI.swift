@@ -99,6 +99,8 @@ struct ArtifactsDTO: Codable {
     let combinedVideo: String?
     let overlayVideos: [OverlayDTO]?
     let fusionDiagnostics: String?
+    let trajectoryCsv: String?
+    let performance: String?
 }
 
 struct IdentityQualityDTO: Codable {

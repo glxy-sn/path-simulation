@@ -30,6 +30,7 @@ struct EngineProcessingService: ProcessingService {
                     // Backend pertama kali perlu memuat torch dan bobot deteksi; sepuluh detik
                     // bawaan terlalu pendek dan menolak analisis yang sebenarnya baik-baik saja.
                     guard await sidecar.waitUntilReady(timeout: 180) else { throw EngineError.notReady }
+                    let metadata = AnalysisRunMetadata(request: built)
                     let jobId = try await api.createJob(built)
 
                     while true {
@@ -42,7 +43,9 @@ struct EngineProcessingService: ProcessingService {
                     }
 
                     let dto = try await api.result(jobId)
-                    continuation.yield(.finished(Self.map(dto, palette: palette, baseURL: baseURL)))
+                    var result = Self.map(dto, palette: palette, baseURL: baseURL)
+                    result.runMetadata = metadata
+                    continuation.yield(.finished(result))
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -146,7 +149,12 @@ struct EngineProcessingService: ProcessingService {
             identityQuality: quality,
             fusionDiagnosticsURL: artifactURL(dto.artifacts.fusionDiagnostics),
             observations: observations,
-            heatmapGrid: dto.heatmapGrid
+            heatmapGrid: dto.heatmapGrid,
+            rawFiles: [
+                .trajectoryCSV: artifactURL(dto.artifacts.trajectoryCsv),
+                .trajectoryParquet: artifactURL(dto.trajectories),
+                .performance: artifactURL(dto.artifacts.performance)
+            ].compactMapValues { $0 }
         )
     }
 }
