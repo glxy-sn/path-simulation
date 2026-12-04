@@ -147,7 +147,6 @@ struct LoadedAnalysis {
     var usesScaledCanvas: Bool
     var floorPlanURL: URL?
     var cameraCount: Int
-    var startSec: Double
     var durationSec: Double
     var floorBounds: FloorBounds = FloorBounds()
     var tables: [TableAnnotation]
@@ -289,7 +288,6 @@ struct HistoryStore {
             usesScaledCanvas: s.usesScaledCanvas,
             floorPlanURL: fileURL(s.floorPlanFile),
             cameraCount: s.cameraCount,
-            startSec: s.startSec,
             durationSec: s.durationSec,
             floorBounds: s.floorBounds ?? FloorBounds(),
             tables: (s.tables ?? []).map {

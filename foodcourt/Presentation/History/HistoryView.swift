@@ -104,8 +104,8 @@ struct HistoryView: View {
         s.floorBounds = loaded.floorBounds
         s.tableAnnotations = loaded.tables
         s.result = loaded.result
-        s.trimStartSec = loaded.startSec
-        s.trimEndSec = loaded.startSec + loaded.durationSec
+        s.trimStartSec = 0
+        s.trimEndSec = loaded.durationSec
         s.overrideCameraCount = loaded.cameraCount
         s.historyFolder = folder      // edit zona di viewer ikut tersimpan
         s.historyStore = store
