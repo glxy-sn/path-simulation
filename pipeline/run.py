@@ -167,10 +167,13 @@ def run_job(job_id: str, req: JobRequest, progress) -> JobResult:
 
     if req.options.renderVideos:
         progress("rendering", 0.82)
-        from .privacy import PersonPrivacy
-        with timings.measure("privacyModelLoad"):
-            privacy = PersonPrivacy(cfg.DEVICE)
-        with timings.measure("privacyAndVideoEncoding"):
+        privacy = None
+        if req.options.blurPeople:
+            from .privacy import PersonPrivacy
+            with timings.measure("privacyModelLoad"):
+                privacy = PersonPrivacy(cfg.DEVICE)
+        render_timing = "privacyAndVideoEncoding" if privacy is not None else "videoEncoding"
+        with timings.measure(render_timing):
             if camera_count >= 2:
                 combined = workdir / "combined.mp4"
                 render_combined_video(
@@ -216,8 +219,9 @@ def run_job(job_id: str, req: JobRequest, progress) -> JobResult:
             if path_video.exists():
                 artifacts.pathVideo = path_video.as_uri()
 
-        timings.seconds["privacyInference"] = privacy.inference_seconds
-        del privacy
+        if privacy is not None:
+            timings.seconds["privacyInference"] = privacy.inference_seconds
+            del privacy
 
     progress("rendering", 0.96)
     trajectories = _write_trajectories(

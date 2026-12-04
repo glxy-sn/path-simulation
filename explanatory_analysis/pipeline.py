@@ -62,7 +62,7 @@ class AnalysisConfig:
     @classmethod
     def default(cls, backend_root: Path | None = None, job_id: str | None = None) -> "AnalysisConfig":
         root = (backend_root or _find_backend_root()).resolve()
-        workdir = Path(os.getenv("FOODCOURT_WORKDIR", str(Path.home() / "Library/Application Support/Foodcourt/work"))).expanduser().resolve()
+        workdir = Path(os.getenv("FOODCOURT_WORKDIR", str(Path.home() / "Library/Application Support/usee/work"))).expanduser().resolve()
         output_root = Path(os.getenv("FOODCOURT_ANALYSIS_OUTPUT_ROOT", str(root / "notebooks" / "output"))).expanduser().resolve()
         requested = job_id or os.getenv("FOODCOURT_JOB_ID", "").strip() or None
         return cls(root, workdir, output_root, requested)

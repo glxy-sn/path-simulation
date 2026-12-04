@@ -61,9 +61,7 @@ def _identity_label(cam_idx, track_id, cam_to_global, identity_confidence):
     return global_id, f"ID {global_id}", _gid_color(global_id)
 
 
-def render_bbox_video(video_path, cam_info, cam_to_global, identity_confidence, cam_idx, cfg, out_path, privacy=None, on_frame=None):
-    from .privacy import PersonPrivacy
-    privacy = privacy or PersonPrivacy(cfg.DEVICE)
+def render_bbox_video(video_path, cam_info, cam_to_global, identity_confidence, cam_idx, cfg, out_path, *, privacy, on_frame=None):
     per_frame = cam_info["per_frame"]
     if not per_frame:
         return
@@ -77,12 +75,14 @@ def render_bbox_video(video_path, cam_info, cam_to_global, identity_confidence, 
     seek_accurate(cap, min_fi)   # frame-akurat -> overlay sesuai window slider
     idx = min_fi
     pending, indices = [], []
+    batch_size = max(1, int(os.getenv("PRISM_PRIVACY_BATCH", "2"))) if privacy is not None else 1
     rendered = 0
     def flush():
         nonlocal rendered
         if not pending:
             return
-        for fi, frame in zip(indices, privacy.redact_batch(pending)):
+        frames = pending if privacy is None else privacy.redact_batch(pending)
+        for fi, frame in zip(indices, frames):
             _draw_global_boxes(frame, per_frame.get(fi, []), cam_idx, cam_to_global, identity_confidence)
             for box in per_frame.get(fi, []):
                 _, x1, _, x2, y2 = box[:5]
@@ -104,7 +104,7 @@ def render_bbox_video(video_path, cam_info, cam_to_global, identity_confidence, 
                     raise RuntimeError("Video frame unavailable during rendering")
                 pending.append(frame)
                 indices.append(idx)
-                if len(pending) >= max(1,int(os.getenv("PRISM_PRIVACY_BATCH","2"))):
+                if len(pending) >= batch_size:
                     flush()
             idx += 1
         flush()
@@ -216,13 +216,11 @@ def _bev_cell(global_tracks, venue, t, w, h, bg=None):
 
 def render_combined_video(cams, cam_det, cam_render, cam_to_global, identity_confidence,
                           global_tracks, venue, cfg,
-                          out_path, cell_w=480, cell_h=270, bg_path=None, privacy=None, on_frame=None):
+                          out_path, cell_w=480, cell_h=270, bg_path=None, *, privacy, on_frame=None):
     """
     Susun semua kamera (ID global) dalam grid + satu panel BEV fusion -> 1 video.
     Frame antar kamera disinkronkan per langkah waktu (relatif ke start trim).
     """
-    from .privacy import PersonPrivacy
-    privacy = privacy or PersonPrivacy(cfg.DEVICE)
     n = len(cams)
     if n == 0:
         return
@@ -268,11 +266,12 @@ def render_combined_video(cams, cam_det, cam_render, cam_to_global, identity_con
                 ok, frame = r["cap"].read()
                 r["pos"] += 1
                 if not ok:
-                    raise RuntimeError("Video frame unavailable during privacy rendering")
+                    raise RuntimeError("Video frame unavailable during rendering")
                 frames.append(frame)
-            redacted = privacy.redact_batch(frames)
+            if privacy is not None:
+                frames = privacy.redact_batch(frames)
             cells = []
-            for r, frame in zip(readers, redacted):
+            for r, frame in zip(readers, frames):
                 sx, sy = cell_w/frame.shape[1], cell_h/frame.shape[0]
                 boxes = [(box[0],box[1]*sx,box[2]*sy,box[3]*sx,box[4]*sy)
                          for box in r["per_frame"].get(r["proc"][k], [])]

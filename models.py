@@ -81,6 +81,7 @@ class CameraInput(BaseModel):
 
 class JobOptions(BaseModel):
     renderVideos: bool = True
+    blurPeople: bool = True
 
 
 class JobRequest(BaseModel):
