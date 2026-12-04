@@ -278,12 +278,16 @@ def _write_trajectories(global_tracks, identity_confidence, directory):
 
     csv_path = directory / "trajectories.csv"
     csv_temp = csv_path.with_suffix(".csv.tmp")
+    csv_uri = None
     try:
         with csv_temp.open("w", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(columns)
             writer.writerows(rows())
         csv_temp.replace(csv_path)
+        csv_uri = csv_path.as_uri()
+    except Exception as exc:
+        print(f"[engine] trajectory CSV tidak tersedia: {exc}", flush=True)
     finally:
         csv_temp.unlink(missing_ok=True)
 
@@ -294,9 +298,9 @@ def _write_trajectories(global_tracks, identity_confidence, directory):
 
         pd.DataFrame(rows(), columns=columns).to_parquet(parquet_temp)
         parquet_temp.replace(parquet_path)
-        return parquet_path.as_uri(), csv_path.as_uri()
+        return parquet_path.as_uri(), csv_uri
     except Exception as exc:
         print(f"[engine] trajectory parquet tidak tersedia: {exc}", flush=True)
-        return None, csv_path.as_uri()
+        return None, csv_uri
     finally:
         parquet_temp.unlink(missing_ok=True)

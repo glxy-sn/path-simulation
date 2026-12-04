@@ -31,3 +31,15 @@ def test_csv_survives_parquet_writer_failure(tmp_path, monkeypatch):
     assert csv_uri == (tmp_path / "trajectories.csv").as_uri()
     with (tmp_path / "trajectories.csv").open(newline="") as stream:
         assert list(csv.reader(stream)) == [["t", "id", "x", "y", "identityScore", "identityLevel"]]
+
+
+def test_parquet_survives_csv_writer_failure(tmp_path, monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise OSError("CSV write unavailable")
+
+    monkeypatch.setattr(csv, "writer", unavailable)
+    parquet_uri, csv_uri = _write_trajectories({7: [(0.0, 1.2, 3.4)]}, {}, tmp_path)
+
+    assert csv_uri is None
+    assert parquet_uri == (tmp_path / "trajectories.parquet").as_uri()
+    assert pd.read_parquet(tmp_path / "trajectories.parquet")["id"].tolist() == [7]
