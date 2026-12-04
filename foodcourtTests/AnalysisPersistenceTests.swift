@@ -1,6 +1,6 @@
 import XCTest
 import SwiftData
-@testable import foodcourt
+@testable import usee
 
 @MainActor
 final class AnalysisPersistenceTests: XCTestCase {
@@ -60,6 +60,75 @@ final class AnalysisPersistenceTests: XCTestCase {
         let reopened = try AnalysisPersistence.open(directory: root)
         XCTAssertEqual(reopened.recovery.restoredCount, 0)
         XCTAssertEqual(try reopened.container.mainContext.fetchCount(FetchDescriptor<AnalysisRecord>()), 1)
+    }
+
+    func testStorageRenameReopensExistingHistoryAndResolvesLegacyURLs() throws {
+        let support = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let legacy = support.appendingPathComponent("Foodcourt", isDirectory: true)
+        let priorAlias = support.appendingPathComponent("U See", isDirectory: true)
+        let folder = UUID().uuidString
+        let oldMetadata = try writeFixture(in: legacy, folder: folder)
+        try FileManager.default.createSymbolicLink(atPath: priorAlias.path, withDestinationPath: "Foodcourt")
+        do {
+            let existing = try AnalysisPersistence.open(directory: legacy)
+            let record = try XCTUnwrap(existing.container.mainContext.fetch(FetchDescriptor<AnalysisRecord>()).first)
+            record.venueName = "Name from the original database"
+            try existing.container.mainContext.save()
+        }
+
+        let renamed = try USeeStorage.prepare(in: support)
+        XCTAssertEqual(renamed.lastPathComponent, "usee")
+        XCTAssertEqual(try USeeStorage.prepare(in: support), renamed)
+        let opened = try AnalysisPersistence.open(directory: renamed)
+        XCTAssertEqual(opened.recovery.restoredCount, 0)
+        let records = try opened.container.mainContext.fetch(FetchDescriptor<AnalysisRecord>())
+        XCTAssertEqual(records.map(\.venueName), ["Name from the original database"])
+        XCTAssertEqual(try Data(contentsOf: oldMetadata), metadata)
+        XCTAssertEqual(try Data(contentsOf: priorAlias.appendingPathComponent("history/\(folder)/result.json")), metadata)
+    }
+
+    func testStorageRenameKeepsBothDirectoriesWhenDestinationExists() throws {
+        let support = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let legacy = try writeFixture(in: support.appendingPathComponent("Foodcourt"), folder: UUID().uuidString)
+        let current = try writeFixture(in: support.appendingPathComponent("usee"), folder: UUID().uuidString)
+
+        XCTAssertThrowsError(try USeeStorage.prepare(in: support))
+        XCTAssertEqual(try Data(contentsOf: legacy), metadata)
+        XCTAssertEqual(try Data(contentsOf: current), metadata)
+    }
+
+    func testPortableLibraryReopensAtADifferentPathWithRelativeArtifacts() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = root.appendingPathComponent("original", isDirectory: true)
+        let received = root.appendingPathComponent("received", isDirectory: true)
+        let folder = UUID().uuidString
+        let source = try writeFixture(in: root, folder: folder)
+        try FileManager.default.moveItem(at: root.appendingPathComponent("history"), to: original)
+        let store = HistoryStore(access: HistoryFolderAccess(original))
+        var saved = try JSONDecoder().decode(SavedAnalysis.self, from: metadata)
+        saved.combinedVideoFile = "combined.mp4"
+        try store.writeMeta(saved, folder: folder, floorPlanSource: nil)
+        let video = original.appendingPathComponent("\(folder)/combined.mp4")
+        try Data([0, 1, 2]).write(to: video)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+        do {
+            let library = try AnalysisPersistence.open(libraryAt: original)
+            let record = try XCTUnwrap(library.container.mainContext.fetch(FetchDescriptor<AnalysisRecord>()).first)
+            record.mode = "original mode"
+            try library.container.mainContext.save()
+        }
+
+        try FileManager.default.moveItem(at: original, to: received)
+        let library = try AnalysisPersistence.open(libraryAt: received)
+        let receiverStore = HistoryStore(access: HistoryFolderAccess(received))
+        XCTAssertEqual(library.recovery.restoredCount, 0)
+        XCTAssertEqual(try library.container.mainContext.fetch(FetchDescriptor<AnalysisRecord>()).map(\.mode), ["original mode"])
+        let loaded = try XCTUnwrap(receiverStore.load(folder: folder))
+        XCTAssertEqual(loaded.result.combinedVideoURL?.path, received.appendingPathComponent("\(folder)/combined.mp4").path)
+        XCTAssertNil(receiverStore.folderURL(".."))
     }
 
     func testRecoveryPreservesExistingRecordsAndReportsBrokenJSON() throws {

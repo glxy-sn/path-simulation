@@ -52,7 +52,10 @@ struct CameraDTO: Codable {
     let calibration: CalibrationDTO?
 }
 
-struct JobOptionsDTO: Codable { let renderVideos: Bool }
+struct JobOptionsDTO: Codable {
+    let renderVideos: Bool
+    let blurPeople: Bool
+}
 
 struct JobRequestDTO: Codable {
     let venue: VenueDTO

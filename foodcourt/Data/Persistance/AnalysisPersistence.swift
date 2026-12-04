@@ -13,13 +13,16 @@ enum AnalysisPersistence {
         let recovery: RecoveryReport
     }
 
-    static func open(directory: URL? = nil) throws -> OpenedHistory {
-        let root = try directory ?? FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true
-        ).appendingPathComponent("Foodcourt", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    static func open(directory: URL) throws -> OpenedHistory {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return try open(indexAt: directory, historyAt: directory.appendingPathComponent("history", isDirectory: true))
+    }
 
+    static func open(libraryAt directory: URL) throws -> OpenedHistory {
+        try open(indexAt: directory, historyAt: directory)
+    }
+
+    private static func open(indexAt root: URL, historyAt historyDirectory: URL) throws -> OpenedHistory {
         // Never open the shared Application Support/default.store. Other processes
         // can use that filename with an unrelated schema.
         let schema = Schema([AnalysisRecord.self])
@@ -28,9 +31,7 @@ enum AnalysisPersistence {
             url: root.appendingPathComponent("analysis.store"), cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, configurations: [configuration])
-        let recovery = try restoreMissingRecords(
-            in: container, historyDirectory: root.appendingPathComponent("history", isDirectory: true)
-        )
+        let recovery = try restoreMissingRecords(in: container, historyDirectory: historyDirectory)
         return OpenedHistory(container: container, recovery: recovery)
     }
 
@@ -58,6 +59,7 @@ enum AnalysisPersistence {
             let metadataURL = folderURL.appendingPathComponent("result.json")
             guard fm.fileExists(atPath: metadataURL.path) else { continue }
             do {
+                guard try metadataURL.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { continue }
                 let saved = try JSONDecoder().decode(SavedAnalysis.self, from: Data(contentsOf: metadataURL))
                 let dates = try metadataURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
                 let record = AnalysisRecord(

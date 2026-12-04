@@ -23,7 +23,7 @@ final class AnalysisRecord {
     var avgDwellSeconds: Int
     var peakOccupancy: Int
     var captureRate: Double
-    var folder: String        // subfolder artifact+json di Application Support
+    var folder: String        // Relative folder containing the saved result and artifacts.
     var jobId: String?
 
     init(id: UUID = UUID(), date: Date = .now,

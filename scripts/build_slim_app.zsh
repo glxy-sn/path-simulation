@@ -25,8 +25,8 @@ mkdir -p "$WORKSPACE/dist"
 info "Membangun U See (Release)…"
 rm -rf "$DERIVED"
 xcodebuild \
-  -project "$UI_ROOT/foodcourt.xcodeproj" \
-  -scheme foodcourt \
+  -project "$UI_ROOT/usee.xcodeproj" \
+  -scheme usee \
   -configuration Release \
   -derivedDataPath "$DERIVED" \
   ENABLE_APP_SANDBOX=NO \
@@ -38,8 +38,8 @@ xcodebuild \
   build > "$WORKSPACE/dist/xcodebuild-slim.log" 2>&1 \
   || { tail -40 "$WORKSPACE/dist/xcodebuild-slim.log"; fail "xcodebuild gagal — log di dist/xcodebuild-slim.log" }
 
-BUILT=$(find "$DERIVED/Build/Products/Release" -maxdepth 1 -name "foodcourt.app" | head -1)
-[[ -n "$BUILT" ]] || fail "foodcourt.app tidak ditemukan di hasil build"
+BUILT=$(find "$DERIVED/Build/Products/Release" -maxdepth 1 -name "usee.app" | head -1)
+[[ -n "$BUILT" ]] || fail "usee.app tidak ditemukan di hasil build"
 
 rm -rf "$OUT"
 cp -R "$BUILT" "$OUT"

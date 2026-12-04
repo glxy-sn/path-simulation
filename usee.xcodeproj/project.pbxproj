@@ -12,22 +12,22 @@
 			containerPortal = 45962BB930206CB500A4579F /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 45962BC030206CB500A4579F;
-			remoteInfo = foodcourt;
+			remoteInfo = usee;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		45962BC130206CB500A4579F /* foodcourt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = foodcourt.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		45962BC130206CB500A4579F /* usee.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = usee.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A00000130206CB500A4579F /* foodcourtTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = foodcourtTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		A1C2F00130206CB500A4579F /* Exceptions for "foodcourt" folder in "foodcourt" target */ = {
+		A1C2F00130206CB500A4579F /* Exceptions for "foodcourt" folder in "usee" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = 45962BC030206CB500A4579F /* foodcourt */;
+			target = 45962BC030206CB500A4579F /* usee */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -35,7 +35,7 @@
 		45962BC330206CB500A4579F /* foodcourt */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				A1C2F00130206CB500A4579F /* Exceptions for "foodcourt" folder in "foodcourt" target */,
+				A1C2F00130206CB500A4579F /* Exceptions for "foodcourt" folder in "usee" target */,
 			);
 			path = foodcourt;
 			sourceTree = "<group>";
@@ -77,7 +77,7 @@
 		45962BC230206CB500A4579F /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				45962BC130206CB500A4579F /* foodcourt.app */,
+				45962BC130206CB500A4579F /* usee.app */,
 				7A00000130206CB500A4579F /* foodcourtTests.xctest */,
 			);
 			name = Products;
@@ -86,9 +86,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		45962BC030206CB500A4579F /* foodcourt */ = {
+		45962BC030206CB500A4579F /* usee */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 45962BCE30206CB500A4579F /* Build configuration list for PBXNativeTarget "foodcourt" */;
+			buildConfigurationList = 45962BCE30206CB500A4579F /* Build configuration list for PBXNativeTarget "usee" */;
 			buildPhases = (
 				45962BBD30206CB500A4579F /* Sources */,
 				45962BBE30206CB500A4579F /* Frameworks */,
@@ -102,11 +102,11 @@
 			fileSystemSynchronizedGroups = (
 				45962BC330206CB500A4579F /* foodcourt */,
 			);
-			name = foodcourt;
+			name = usee;
 			packageProductDependencies = (
 			);
-			productName = foodcourt;
-			productReference = 45962BC130206CB500A4579F /* foodcourt.app */;
+			productName = usee;
+			productReference = 45962BC130206CB500A4579F /* usee.app */;
 			productType = "com.apple.product-type.application";
 		};
 		7A00000230206CB500A4579F /* foodcourtTests */ = {
@@ -150,7 +150,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 45962BBC30206CB500A4579F /* Build configuration list for PBXProject "foodcourt" */;
+			buildConfigurationList = 45962BBC30206CB500A4579F /* Build configuration list for PBXProject "usee" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -164,7 +164,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				45962BC030206CB500A4579F /* foodcourt */,
+				45962BC030206CB500A4579F /* usee */,
 				7A00000230206CB500A4579F /* foodcourtTests */,
 			);
 		};
@@ -222,7 +222,7 @@
 /* Begin PBXTargetDependency section */
 		7A00000930206CB500A4579F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 45962BC030206CB500A4579F /* foodcourt */;
+			target = 45962BC030206CB500A4579F /* usee */;
 			targetProxy = 7A00000A30206CB500A4579F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -405,7 +405,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5LHF4C6NGF;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readwrite;
 				ENABLE_FILE_ACCESS_MOVIES_FOLDER = readwrite;
 				ENABLE_FILE_ACCESS_MUSIC_FOLDER = readwrite;
@@ -458,7 +458,7 @@
 				SDKROOT = macosx;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/foodcourt.app/Contents/MacOS/foodcourt";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/usee.app/Contents/MacOS/usee";
 			};
 			name = Debug;
 		};
@@ -476,14 +476,14 @@
 				SDKROOT = macosx;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/foodcourt.app/Contents/MacOS/foodcourt";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/usee.app/Contents/MacOS/usee";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		45962BBC30206CB500A4579F /* Build configuration list for PBXProject "foodcourt" */ = {
+		45962BBC30206CB500A4579F /* Build configuration list for PBXProject "usee" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				45962BCC30206CB500A4579F /* Debug */,
@@ -492,7 +492,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		45962BCE30206CB500A4579F /* Build configuration list for PBXNativeTarget "foodcourt" */ = {
+		45962BCE30206CB500A4579F /* Build configuration list for PBXNativeTarget "usee" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				45962BCF30206CB500A4579F /* Debug */,

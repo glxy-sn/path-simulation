@@ -14,7 +14,7 @@ struct ProcessingView: View {
     @Environment(AppRouter.self) private var router
     @Environment(AnalysisSession.self) private var session
     @Environment(Sidecar.self) private var sidecar
-    @Environment(\.modelContext) private var modelContext
+    @Environment(HistoryLibrary.self) private var history
 
     @State private var stages = ProcessingStage.pipeline
     @State private var progress = 0.0
@@ -74,7 +74,14 @@ struct ProcessingView: View {
     }
 
     private func run() async {
+        guard !session.isProcessing else { return }
+        guard history.isConfigured, let selection = history.selection else {
+            errorMsg = "Choose a history folder before starting an analysis."
+            return
+        }
         errorMsg = nil
+        session.isProcessing = true
+        defer { session.isProcessing = false }
         let service = EngineProcessingService(api: EngineAPI(http: sidecar.http), sidecar: sidecar)
         do {
             for try await update in service.run(session) {
@@ -90,7 +97,7 @@ struct ProcessingView: View {
                                                          zones: session.customZones) { preparationMessage = $0 }
                     preparationMessage = nil
                     session.jobId = result.jobId
-                    try await saveToHistory(result)
+                    try await saveToHistory(result, selection: selection)
                     session.result = result
                     progress = 1
                     for i in stages.indices { stages[i].state = .done }
@@ -102,11 +109,12 @@ struct ProcessingView: View {
         }
     }
 
-    private func saveToHistory(_ result: AnalysisResult) async throws {
+    private func saveToHistory(_ result: AnalysisResult, selection: HistoryLibrary.Selection) async throws {
         let folder = UUID().uuidString
         let saved = SavedAnalysis(from: session, result: result)
         let floorSrc = session.usesScaledCanvas ? nil : session.floorPlanURL
-        try HistoryStore.writeMeta(saved, folder: folder, floorPlanSource: floorSrc)
+        let store = selection.store
+        try store.writeMeta(saved, folder: folder, floorPlanSource: floorSrc)
 
         var arts: [(name: String, url: URL)] = []
         if let u = result.heatmapURL, let f = saved.heatmapFile { arts.append((f, u)) }
@@ -119,12 +127,13 @@ struct ProcessingView: View {
 
         let rec = AnalysisRecord(from: session, result: result)
         rec.folder = folder
-        modelContext.insert(rec)
-        try modelContext.save()
+        selection.container.mainContext.insert(rec)
+        try selection.container.mainContext.save()
         session.historyFolder = folder   // agar edit zona di Hasil ikut tersimpan
+        session.historyStore = store
 
         let artsCopy = arts
-        await Task.detached { await HistoryStore.downloadArtifacts(artsCopy, folder: folder) }.value
+        await Task.detached { await store.downloadArtifacts(artsCopy, folder: folder) }.value
     }
 
     private func applyStage(_ name: String, _ fraction: Double) {

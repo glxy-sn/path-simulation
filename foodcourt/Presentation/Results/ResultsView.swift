@@ -128,7 +128,7 @@ struct ResultsView: View {
             Button("OK") { reloadMessage = nil }
         } message: { Text(reloadMessage ?? "") }
         .onChange(of: session.customZones) { _, zones in
-            if let folder = session.historyFolder { HistoryStore.saveZones(folder: folder, zones) }
+            if let folder = session.historyFolder { session.historyStore?.saveZones(folder: folder, zones) }
         }
     }
 
@@ -144,7 +144,7 @@ struct ResultsView: View {
                 .buttonStyle(.plain)
                 .help("Back to history list")
             }
-            SectionHeader(title: isHistory ? "Analysis History" : "Analysis Results", subtitle: subtitle)
+            SectionHeader(title: isHistory ? "Analysis History" : "Analysis Results", subtitle: subtitle, compact: isHistory)
             if !isHistory {
                 Button("New Analysis", systemImage: "plus") {
                     session.reset(); router.startNew()
@@ -155,7 +155,10 @@ struct ResultsView: View {
                 Button("Reload Detail Path Simulation") { reloadVisualization(path: true) }
                 Button("Reload Heatmap") { reloadVisualization(path: false) }
             } label: { Image(systemName: "ellipsis.circle") }
-            .menuStyle(.borderlessButton).fixedSize()
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Visualization options")
+            .fixedSize()
             .disabled(session.result == nil || reloadingVisual)
             Button("Export", systemImage: "square.and.arrow.up") { exportBundle() }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -196,8 +199,7 @@ struct ResultsView: View {
                         observations: result.observations.map { [Double($0.trackId), Double($0.point.x), Double($0.point.y), $0.t] })
                     let response: PathReloadResponse = try await sidecar.http.post("/visualizations/path", body: request, timeout: 900)
                     guard let url = URL(string: response.path), url.isFileURL else { throw URLError(.badURL) }
-                    if let folder = session.historyFolder {
-                        let directory = HistoryStore.folderURL(folder)
+                    if let folder = session.historyFolder, let directory = session.historyStore?.folderURL(folder) {
                         let name = "paths-reloaded-" + UUID().uuidString + ".mp4"
                         let target = directory.appendingPathComponent(name)
                         try FileManager.default.copyItem(at: url, to: target)

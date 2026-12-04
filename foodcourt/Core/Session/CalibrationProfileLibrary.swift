@@ -22,13 +22,11 @@ struct ImportedCalibrationProfile {
 }
 
 enum CalibrationProfileLibraryError: LocalizedError {
-    case unavailableStorage
     case invalidPackage
     case missingFloorPlan
 
     var errorDescription: String? {
         switch self {
-        case .unavailableStorage: return "Calibration history storage is unavailable."
         case .invalidPackage: return "The calibration profile package is invalid or corrupted."
         case .missingFloorPlan: return "Select the floor plan file used by this saved profile."
         }
@@ -161,10 +159,7 @@ enum CalibrationProfileLibrary {
         try FileManager.default.removeItem(at: target)
     }
 
-    /// `contentsOfDirectory` mengembalikan URL dengan kapitalisasi asli di disk
-    /// ("Foodcourt"), sedangkan `libraryRoot()` menyusunnya sebagai "foodcourt".
-    /// Membandingkan URL mentah karena itu selalu gagal walau folder yang dimaksud
-    /// sama persis, sehingga penghapusan selalu ditolak. Bandingkan jalur kanonik.
+    /// Compare canonical paths so aliases and filesystem casing resolve to the same folder.
     private static func isDirectChild(_ candidate: URL, of directory: URL) -> Bool {
         func canonicalPath(_ url: URL) -> String {
             let resolved = url.resolvingSymlinksInPath().standardizedFileURL
@@ -202,12 +197,7 @@ enum CalibrationProfileLibrary {
     }
 
     private static func libraryRoot() throws -> URL {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            throw CalibrationProfileLibraryError.unavailableStorage
-        }
-        let root = support
-            .appendingPathComponent("foodcourt", isDirectory: true)
-            .appendingPathComponent("CalibrationProfiles", isDirectory: true)
+        let root = USeeStorage.root.appendingPathComponent("CalibrationProfiles", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

@@ -1,6 +1,6 @@
 import XCTest
 import CoreGraphics
-@testable import foodcourt
+@testable import usee
 
 @MainActor
 final class HeatmapRenderingTests: XCTestCase {

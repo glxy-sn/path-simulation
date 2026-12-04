@@ -152,20 +152,25 @@ struct LoadedAnalysis {
 
 // MARK: - Store
 
-enum HistoryStore {
-    static func baseDir() -> URL {
-        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = appSup.appendingPathComponent("Foodcourt/history", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
+struct HistoryStore {
+    let access: HistoryFolderAccess
+
+    var directory: URL { access.url }
+
+    func folderURL(_ folder: String) -> URL? {
+        Self.directChild(folder, in: directory)
     }
-    static func folderURL(_ folder: String) -> URL {
-        baseDir().appendingPathComponent(folder, isDirectory: true)
+
+    private static func directChild(_ name: String, in directory: URL) -> URL? {
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return nil }
+        let url = directory.appendingPathComponent(name)
+        guard (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true else { return nil }
+        return url
     }
 
     /// Sinkron di main: tulis JSON + salin denah (selagi izin file aktif). Cepat.
-    static func writeMeta(_ saved: SavedAnalysis, folder: String, floorPlanSource: URL?) throws {
-        let dir = folderURL(folder)
+    func writeMeta(_ saved: SavedAnalysis, folder: String, floorPlanSource: URL?) throws {
+        guard let dir = folderURL(folder) else { throw URLError(.badURL) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if let src = floorPlanSource, let name = saved.floorPlanFile {
             try FileManager.default.copyItem(at: src, to: dir.appendingPathComponent(name))
@@ -177,11 +182,11 @@ enum HistoryStore {
     }
 
     /// Async (detached): unduh artifact video/heatmap dari server ke folder app.
-    static func downloadArtifacts(_ items: [(name: String, url: URL)], folder: String) async {
-        let dir = folderURL(folder)
+    func downloadArtifacts(_ items: [(name: String, url: URL)], folder: String) async {
+        guard let dir = folderURL(folder) else { return }
         var failures: [String] = []
         for item in items {
-            let target = dir.appendingPathComponent(item.name)
+            guard let target = Self.directChild(item.name, in: dir) else { continue }
             do {
                 if item.url.isFileURL {
                     // Artefak engine ada di disk yang sama. Menyalinnya lewat
@@ -214,14 +219,14 @@ enum HistoryStore {
     }
 
     /// Muat hasil lengkap dari folder (untuk dibuka lagi).
-    static func load(folder: String) -> LoadedAnalysis? {
-        let dir = folderURL(folder)
-        guard let data = try? Data(contentsOf: dir.appendingPathComponent("result.json")),
+    func load(folder: String) -> LoadedAnalysis? {
+        guard let dir = folderURL(folder),
+              let metadata = Self.directChild("result.json", in: dir),
+              let data = try? Data(contentsOf: metadata),
               let s = try? JSONDecoder().decode(SavedAnalysis.self, from: data) else { return nil }
 
         func fileURL(_ name: String?) -> URL? {
-            guard let name else { return nil }
-            let u = dir.appendingPathComponent(name)
+            guard let name, let u = Self.directChild(name, in: dir) else { return nil }
             return FileManager.default.fileExists(atPath: u.path) ? u : nil
         }
 
@@ -288,19 +293,19 @@ enum HistoryStore {
     }
 
     // Zona disimpan di file terpisah (kecil) agar edit real-time cepat & tetap persist.
-    static func saveZones(folder: String, _ zones: [CustomZone]) {
-        guard !folder.isEmpty else { return }
+    func saveZones(folder: String, _ zones: [CustomZone]) {
+        guard let dir = folderURL(folder), let target = Self.directChild("zones.json", in: dir) else { return }
         let arr = zones.map { ["id": $0.id.uuidString, "name": $0.name,
                                "x": $0.rect.minX, "y": $0.rect.minY,
                                "w": $0.rect.width, "h": $0.rect.height, "color": $0.colorHex] as [String: Any] }
         if let data = try? JSONSerialization.data(withJSONObject: arr) {
-            try? data.write(to: folderURL(folder).appendingPathComponent("zones.json"))
+            try? data.write(to: target, options: .atomic)
         }
     }
 
-    static func loadZones(folder: String) -> [CustomZone]? {
-        let u = folderURL(folder).appendingPathComponent("zones.json")
-        guard let data = try? Data(contentsOf: u),
+    func loadZones(folder: String) -> [CustomZone]? {
+        guard let dir = folderURL(folder), let u = Self.directChild("zones.json", in: dir),
+              let data = try? Data(contentsOf: u),
               let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
         return arr.compactMap { d in
             guard let name = d["name"] as? String,
@@ -313,17 +318,17 @@ enum HistoryStore {
         }
     }
 
-    static func delete(folder: String) {
-        try? FileManager.default.removeItem(at: folderURL(folder))
+    func delete(folder: String) throws {
+        guard let dir = folderURL(folder) else { throw URLError(.badURL) }
+        try FileManager.default.removeItem(at: dir)
     }
 
     /// Ambil 1 frame dari video hasil (untuk preview di daftar riwayat).
-    static func thumbnail(folder: String) async -> NSImage? {
-        guard !folder.isEmpty else { return nil }
-        let dir = folderURL(folder)
+    func thumbnail(folder: String) async -> NSImage? {
+        guard let dir = folderURL(folder) else { return nil }
         for name in ["combined.mp4", "overlay_0.mp4", "path.mp4"] {
-            let u = dir.appendingPathComponent(name)
-            guard FileManager.default.fileExists(atPath: u.path) else { continue }
+            guard let u = Self.directChild(name, in: dir),
+                  FileManager.default.fileExists(atPath: u.path) else { continue }
             let gen = AVAssetImageGenerator(asset: AVURLAsset(url: u))
             gen.appliesPreferredTrackTransform = true
             gen.maximumSize = CGSize(width: 400, height: 300)

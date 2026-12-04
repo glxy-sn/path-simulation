@@ -7,8 +7,11 @@
 
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
 struct HistoryView: View {
+    let store: HistoryStore
+    let canStartAnalysis: Bool
     @Environment(\.uiScale) private var scale
     @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var modelContext
@@ -24,9 +27,9 @@ struct HistoryView: View {
 
     var body: some View {
         Group {
-            if let selectedFolder {
+            if selectedFolder != nil {
                 HistoryDetailView(
-                    jobId: records.first(where: { $0.folder == selectedFolder })?.jobId ?? viewerSession.jobId,
+                    jobId: viewerSession.jobId,
                     viewerSession: viewerSession,
                     http: sidecar.http,
                     onClose: { self.selectedFolder = nil }
@@ -46,22 +49,14 @@ struct HistoryView: View {
     private var historyList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l * scale) {
-                HStack(alignment: .top) {
-                    SectionHeader(
-                        title: "Analysis History",
-                        subtitle: "\(records.count) saved analyses."
-                    )
-                    PrimaryButton(title: "New Analysis", systemImage: "plus") {
-                        router.startNew()
-                    }
-                }
+                HistoryHeader(subtitle: "\(records.count) saved analyses.", canStartAnalysis: canStartAnalysis)
 
                 if records.isEmpty {
                     emptyState
                 } else {
                     VStack(spacing: Space.m) {
                         ForEach(records) { rec in
-                            HistoryRow(record: rec, onDelete: { remove(rec) })
+                            HistoryRow(record: rec, store: store, onDelete: { remove(rec) })
                                 .contentShape(Rectangle())
                                 .onTapGesture { open(rec) }
                         }
@@ -80,15 +75,14 @@ struct HistoryView: View {
         Task { @MainActor in
             defer { isPreparing = false }
             await Task.yield()
-            guard load(into: viewerSession, folder: rec.folder), var result = viewerSession.result else { return }
+            guard load(into: viewerSession, folder: rec.folder), var result = viewerSession.result else {
+                preparationError = "The saved analysis files could not be read from this folder."
+                return
+            }
             do {
                 result.preparedVisuals = try await PreparedResultVisuals.prepare(
                     result, floorplanURL: viewerSession.usesScaledCanvas ? nil : viewerSession.floorPlanURL,
                     widthM: viewerSession.venueWidthM, heightM: viewerSession.venueHeightM)
-                preparationMessage = "Preparing Ask Data…"
-                guard await sidecar.ensureRunning() else { throw URLError(.cannotConnectToHost) }
-                try await AskDataPreparation.prepare(jobId: viewerSession.jobId, http: sidecar.http,
-                                                     zones: viewerSession.customZones) { preparationMessage = $0 }
                 viewerSession.result = result
                 selectedFolder = rec.folder
             } catch { preparationError = error.localizedDescription }
@@ -97,7 +91,7 @@ struct HistoryView: View {
 
     @discardableResult
     private func load(into s: AnalysisSession, folder: String) -> Bool {
-        guard let loaded = HistoryStore.load(folder: folder) else { return false }
+        guard let loaded = store.load(folder: folder) else { return false }
         s.reset()
         s.venueName = loaded.venueName
         if let vt = VenueType(rawValue: loaded.venueType) { s.venueType = vt }
@@ -114,12 +108,16 @@ struct HistoryView: View {
         s.trimEndSec = loaded.durationSec
         s.overrideCameraCount = loaded.cameraCount
         s.historyFolder = folder      // edit zona di viewer ikut tersimpan
+        s.historyStore = store
         return true
     }
 
     private func remove(_ rec: AnalysisRecord) {
-        HistoryStore.delete(folder: rec.folder)
-        modelContext.delete(rec)
+        do {
+            try store.delete(folder: rec.folder)
+            modelContext.delete(rec)
+            try modelContext.save()
+        } catch { preparationError = error.localizedDescription }
     }
 
     private var emptyState: some View {
@@ -137,6 +135,69 @@ struct HistoryView: View {
     }
 }
 
+struct HistoryHeader: View {
+    @Environment(AppRouter.self) private var router
+    let subtitle: String?
+    let canStartAnalysis: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Space.s) {
+            SectionHeader(title: "Analysis History", subtitle: subtitle)
+            HistoryFolderSettingsButton()
+            PrimaryButton(title: "New Analysis", systemImage: "plus", enabled: canStartAnalysis) {
+                router.startNew()
+            }
+        }
+    }
+}
+
+private struct HistoryFolderSettingsButton: View {
+    @Environment(HistoryLibrary.self) private var history
+    @Environment(AnalysisSession.self) private var session
+    @Environment(AppRouter.self) private var router
+    @State private var showsSettings = false
+    @State private var choosesFolder = false
+
+    var body: some View {
+        Button {
+            showsSettings = true
+        } label: {
+            Image(systemName: "gearshape")
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.s + 2)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.s))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("History Settings")
+        .disabled(session.isProcessing)
+        .popover(isPresented: $showsSettings, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                Text("History folder").font(.headline)
+                Text(history.selection?.store.directory.path ?? "No folder selected")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                Button("Choose Folder…", systemImage: "folder") {
+                    showsSettings = false
+                    choosesFolder = true
+                }
+            }
+            .padding(Space.l)
+            .frame(width: 340, alignment: .leading)
+        }
+        .fileImporter(isPresented: $choosesFolder, allowedContentTypes: [.folder]) { result in
+            guard !session.isProcessing else { return }
+            switch result {
+            case .success(let url):
+                router.open(.history)
+                history.choose(url)
+            case .failure(let error):
+                history.errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
 private struct HistoryDetailView: View {
     let jobId: String?
     let viewerSession: AnalysisSession
@@ -144,16 +205,29 @@ private struct HistoryDetailView: View {
     let onClose: () -> Void
 
     @SceneStorage("history.showsTanyaDataPanel") private var showsChat = true
+    @State private var localJobId: String?
 
     var body: some View {
         ResultsChatContainer(
-            jobId: jobId,
+            jobId: localJobId,
             http: http,
             isHistory: true,
             onClose: onClose,
-            showsChat: $showsChat
+            showsChat: Binding(get: { localJobId != nil && showsChat }, set: { showsChat = $0 })
         )
         .environment(viewerSession)
+        .task(id: jobId) {
+            localJobId = nil
+            guard let jobId, !jobId.isEmpty else { return }
+            let api = TanyaDataAPI(http: http)
+            do {
+                _ = try await api.updateContext(jobId: jobId, zones: viewerSession.customZones)
+                guard !Task.isCancelled else { return }
+                localJobId = jobId
+            } catch {
+                // A copied history folder has its results even when this Mac has no local chat job.
+            }
+        }
     }
 }
 
@@ -192,6 +266,7 @@ struct LegacyChatUnavailable: View {
 
 private struct HistoryRow: View {
     let record: AnalysisRecord
+    let store: HistoryStore
     var onDelete: () -> Void
     @State private var thumb: NSImage? = nil
 
@@ -235,7 +310,7 @@ private struct HistoryRow: View {
             .help("Remove from history")
         }
         .card(padding: Space.m)
-        .task(id: record.folder) { thumb = await HistoryStore.thumbnail(folder: record.folder) }
+        .task(id: record.folder) { thumb = await store.thumbnail(folder: record.folder) }
     }
 
     private func stat(_ symbol: String, _ text: String) -> some View {

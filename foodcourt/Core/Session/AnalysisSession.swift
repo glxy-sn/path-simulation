@@ -105,6 +105,7 @@ final class AnalysisSession {
     var widthM = "10"
     var heightM = "7.5"
     var mode: AnalysisMode = .lengkap
+    var blurPeople = true
 
     // Kamera + kalibrasi
     var cameras: [SessionCamera] = []
@@ -130,6 +131,7 @@ final class AnalysisSession {
     var customZones: [CustomZone] = []
     /// Folder riwayat untuk sesi ini (agar edit zona ikut tersimpan). nil = belum tersimpan.
     var historyFolder: String? = nil
+    var historyStore: HistoryStore?
     /// Jumlah kamera untuk ditampilkan saat melihat riwayat (kamera asli tak dimuat ulang).
     var overrideCameraCount: Int? = nil
 
@@ -176,6 +178,7 @@ final class AnalysisSession {
 
     func reset() {
         cameras = []
+        blurPeople = true
         floorPlanURL = nil; floorPlanName = nil; floorPlanPixelSize = nil; usesScaledCanvas = true
         tableAnnotations = []
         floorBounds = FloorBounds()
@@ -183,6 +186,7 @@ final class AnalysisSession {
         isProcessing = false; errorMessage = nil; result = nil
         customZones = []
         historyFolder = nil
+        historyStore = nil
         overrideCameraCount = nil
     }
 }

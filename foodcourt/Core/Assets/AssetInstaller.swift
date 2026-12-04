@@ -65,8 +65,7 @@ final class AssetInstaller {
         if let override = ProcessInfo.processInfo.environment["USEE_ASSETS_ROOT"] ?? ProcessInfo.processInfo.environment["FOODCOURT_ASSETS_ROOT"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("U See", isDirectory: true)
+        return USeeStorage.root
     }
 
     nonisolated static var runtimePythonURL: URL {
@@ -130,8 +129,10 @@ final class AssetInstaller {
 
     // MARK: Pemasangan
 
+    var hasLocalRuntime: Bool { isBundledInApp() || isInstalled() }
+
     func install() async {
-        if isBundledInApp() || isInstalled() {
+        if hasLocalRuntime {
             phase = .ready
             return
         }

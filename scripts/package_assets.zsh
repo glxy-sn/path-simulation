@@ -17,7 +17,7 @@ RUNTIME="$WORKSPACE/dist/python"
 BACKEND="$WORKSPACE/be/path-simulation"
 OUT="$WORKSPACE/dist/assets"
 GGUF="Qwen3-8B-Q4_K_M.gguf"
-GGUF_SRC="$HOME/Library/Application Support/Foodcourt/models/$GGUF"
+GGUF_SRC="$HOME/Library/Application Support/usee/models/$GGUF"
 
 info() { print -P "%F{cyan}==>%f $1" }
 fail() { print -P "%F{red}GAGAL:%f $1" >&2; exit 1 }

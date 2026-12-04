@@ -72,7 +72,7 @@ struct EngineProcessingService: ProcessingService {
             venue: venue,
             mode: s.mode == .lengkap ? "lengkap" : "cepat",
             cameras: cams,
-            options: JobOptionsDTO(renderVideos: true)
+            options: JobOptionsDTO(renderVideos: true, blurPeople: s.blurPeople)
         )
     }
 

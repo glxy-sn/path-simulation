@@ -1,5 +1,5 @@
 import XCTest
-@testable import foodcourt
+@testable import usee
 
 @MainActor
 final class AskDataPreparationTests: XCTestCase {
