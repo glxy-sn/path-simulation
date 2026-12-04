@@ -224,10 +224,10 @@ def run_job(job_id: str, req: JobRequest, progress) -> JobResult:
             del privacy
 
     progress("rendering", 0.96)
-    trajectories = _write_trajectories(
+    trajectories, artifacts.trajectoryCsv = _write_trajectories(
         fusion.global_tracks,
         fusion.identity_confidence,
-        workdir / "trajectories.parquet",
+        workdir,
     )
     levels = [value["level"] for value in fusion.identity_confidence.values()]
     quality = IdentityQuality(
@@ -260,30 +260,43 @@ def run_job(job_id: str, req: JobRequest, progress) -> JobResult:
         identityQuality=quality,
     )
     timings.save()
+    result.artifacts.performance = timings.path.as_uri()
     progress("done", 1.0)
     return result
 
 
-def _write_trajectories(global_tracks, identity_confidence, path):
+def _write_trajectories(global_tracks, identity_confidence, directory):
+    import csv
+
+    columns = ["t", "id", "x", "y", "identityScore", "identityLevel"]
+
+    def rows():
+        for global_id, observations in global_tracks.items():
+            confidence = identity_confidence.get(global_id, {})
+            for time, x, y in observations:
+                yield time, global_id, x, y, confidence.get("score"), confidence.get("level", "singleCamera")
+
+    csv_path = directory / "trajectories.csv"
+    csv_temp = csv_path.with_suffix(".csv.tmp")
+    try:
+        with csv_temp.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(columns)
+            writer.writerows(rows())
+        csv_temp.replace(csv_path)
+    finally:
+        csv_temp.unlink(missing_ok=True)
+
+    parquet_path = directory / "trajectories.parquet"
+    parquet_temp = parquet_path.with_suffix(".parquet.tmp")
     try:
         import pandas as pd
 
-        rows = [
-            (
-                time,
-                global_id,
-                x,
-                y,
-                identity_confidence.get(global_id, {}).get("score"),
-                identity_confidence.get(global_id, {}).get("level", "singleCamera"),
-            )
-            for global_id, observations in global_tracks.items()
-            for (time, x, y) in observations
-        ]
-        pd.DataFrame(
-            rows, columns=["t", "id", "x", "y", "identityScore", "identityLevel"]
-        ).to_parquet(path)
-        return path.as_uri()
+        pd.DataFrame(rows(), columns=columns).to_parquet(parquet_temp)
+        parquet_temp.replace(parquet_path)
+        return parquet_path.as_uri(), csv_path.as_uri()
     except Exception as exc:
         print(f"[engine] trajectory parquet tidak tersedia: {exc}", flush=True)
-        return None
+        return None, csv_path.as_uri()
+    finally:
+        parquet_temp.unlink(missing_ok=True)

@@ -138,6 +138,8 @@ class Artifacts(BaseModel):
     combinedVideo: Optional[str] = None
     overlayVideos: list[OverlayVideo] = Field(default_factory=list)
     fusionDiagnostics: Optional[str] = None
+    trajectoryCsv: Optional[str] = None
+    performance: Optional[str] = None
 
 
 class HeatBlobOut(BaseModel):
