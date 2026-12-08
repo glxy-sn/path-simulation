@@ -52,7 +52,10 @@ struct CameraDTO: Codable {
     let calibration: CalibrationDTO?
 }
 
-struct JobOptionsDTO: Codable { let renderVideos: Bool }
+struct JobOptionsDTO: Codable {
+    let renderVideos: Bool
+    let blurPeople: Bool
+}
 
 struct JobRequestDTO: Codable {
     let venue: VenueDTO
@@ -96,6 +99,9 @@ struct ArtifactsDTO: Codable {
     let combinedVideo: String?
     let overlayVideos: [OverlayDTO]?
     let fusionDiagnostics: String?
+    let trajectoryCsv: String?
+    let performance: String?
+    let renderReplay: String?
 }
 
 struct IdentityQualityDTO: Codable {

@@ -10,13 +10,14 @@ import SwiftUI
 struct SectionHeader: View {
     let title: String
     var subtitle: String? = nil
+    var compact = false
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(title)
-                .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                .font(.system(compact ? .title2 : .largeTitle, design: .rounded, weight: .semibold))
             if let subtitle {
                 Text(subtitle)
-                    .font(.title3)
+                    .font(compact ? .callout : .title3)
                     .foregroundStyle(.secondary)
             }
         }

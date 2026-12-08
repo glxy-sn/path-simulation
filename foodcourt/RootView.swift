@@ -6,8 +6,10 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct RootView: View {
+    @Environment(HistoryLibrary.self) private var history
     @State private var router = AppRouter()
     @State private var session = AnalysisSession()
     @State private var sidecar = Sidecar()
@@ -16,15 +18,11 @@ struct RootView: View {
     private let referenceWidth: CGFloat = 1440
 
     var body: some View {
-        Group {
-            if case .ready = installer.phase {
-                workspace
-            } else {
-                SetupView(installer: installer, onRetry: startSetup)
-                    .frame(minWidth: 1060, minHeight: 700)
+        workspace
+            .task { if installer.hasLocalRuntime { startSetup() } }
+            .onChange(of: history.isConfigured && router.section == .newAnalysis, initial: true) { _, needsAnalysis in
+                if needsAnalysis && setupTask == nil { startSetup() }
             }
-        }
-        .task { startSetup() }
     }
 
     /// Backend baru dinyalakan setelah asetnya lengkap; sebelum itu tidak ada
@@ -47,7 +45,8 @@ struct RootView: View {
             VStack(spacing: 0) {
             backendBanner
             HStack(spacing: 0) {
-                SideMenu(current: router.section,
+                SideMenu(current: history.isConfigured ? router.section : .history,
+                         canStartAnalysis: history.isConfigured,
                          onSelect: { router.open($0) })
                     .frame(width: menuWidth)
 
@@ -99,14 +98,39 @@ struct RootView: View {
     private var content: some View {
         ZStack {
             // Wizard tetap hidup saat berpindah menu supaya proses analisis tidak restart.
-            WizardContainer()
+            if history.isConfigured {
+                Group {
+                    if case .ready = installer.phase {
+                        WizardContainer()
+                    } else {
+                        SetupView(installer: installer, onRetry: startSetup)
+                    }
+                }
                 .opacity(router.section == .newAnalysis ? 1 : 0)
                 .allowsHitTesting(router.section == .newAnalysis)
+                .accessibilityHidden(router.section != .newAnalysis)
+            }
 
-            if router.section == .history {
-                HistoryView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(WindowBackground())
+            if router.section == .history || !history.isConfigured {
+                Group {
+                    if let selection = history.selection {
+                        HistoryView(store: selection.store, canStartAnalysis: history.isConfigured)
+                            .modelContainer(selection.container)
+                            .id(selection.id)
+                    } else {
+                        VStack(alignment: .leading, spacing: Space.l) {
+                            HistoryHeader(subtitle: nil, canStartAnalysis: false)
+                            ContentUnavailableView(
+                                "Choose a history folder", systemImage: "folder",
+                                description: Text("Use the gear next to New Analysis to select a folder.")
+                            )
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .spad(Space.xl, [.horizontal, .top])
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(WindowBackground())
             }
         }
     }
@@ -183,5 +207,6 @@ private struct WindowBackground: View {
 
 #Preview {
     RootView()
+        .environment(HistoryLibrary())
         .frame(width: 1280, height: 820)
 }

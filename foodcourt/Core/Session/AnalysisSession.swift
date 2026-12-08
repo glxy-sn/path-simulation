@@ -64,6 +64,8 @@ struct AnalysisResult {
     var fusionDiagnosticsURL: URL?
     var observations: [TrackObservation] = []
     var heatmapGrid: HeatmapGrid? = nil
+    var rawFiles: [RawAnalysisFile: URL] = [:]
+    var runMetadata: AnalysisRunMetadata?
     var preparedVisuals: PreparedResultVisuals? = nil
 }
 
@@ -99,12 +101,15 @@ struct CustomZone: Identifiable, Hashable {
 
 @Observable
 final class AnalysisSession {
+    private static let defaultVenue = (name: "Mooi", width: "73.54", length: "51.98")
+
     // Venue
-    var venueName = ""
+    var venueName = AnalysisSession.defaultVenue.name
     var venueType: VenueType = .pujasera
-    var widthM = "10"
-    var heightM = "7.5"
+    var widthM = AnalysisSession.defaultVenue.width
+    var heightM = AnalysisSession.defaultVenue.length
     var mode: AnalysisMode = .lengkap
+    var blurPeople = false
 
     // Kamera + kalibrasi
     var cameras: [SessionCamera] = []
@@ -130,6 +135,7 @@ final class AnalysisSession {
     var customZones: [CustomZone] = []
     /// Folder riwayat untuk sesi ini (agar edit zona ikut tersimpan). nil = belum tersimpan.
     var historyFolder: String? = nil
+    var historyStore: HistoryStore?
     /// Jumlah kamera untuk ditampilkan saat melihat riwayat (kamera asli tak dimuat ulang).
     var overrideCameraCount: Int? = nil
 
@@ -175,7 +181,11 @@ final class AnalysisSession {
     }
 
     func reset() {
+        venueName = Self.defaultVenue.name
+        widthM = Self.defaultVenue.width
+        heightM = Self.defaultVenue.length
         cameras = []
+        blurPeople = false
         floorPlanURL = nil; floorPlanName = nil; floorPlanPixelSize = nil; usesScaledCanvas = true
         tableAnnotations = []
         floorBounds = FloorBounds()
@@ -183,6 +193,7 @@ final class AnalysisSession {
         isProcessing = false; errorMessage = nil; result = nil
         customZones = []
         historyFolder = nil
+        historyStore = nil
         overrideCameraCount = nil
     }
 }

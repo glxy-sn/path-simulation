@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Rakit Foodcourt.app yang berjalan sepenuhnya luring:
+# Rakit U See.app yang berjalan sepenuhnya luring:
 # runtime Python portabel, kode backend, dan seluruh bobot model ikut di dalam bundel.
 #
 # Prasyarat: scripts/prepare_offline_runtime.zsh sudah dijalankan sekali.
@@ -11,12 +11,12 @@ UI_ROOT=${0:A:h:h}
 WORKSPACE=${UI_ROOT:h}
 RUNTIME="$WORKSPACE/dist/python"
 BACKEND="$WORKSPACE/be/path-simulation"
-OUT="$WORKSPACE/dist/Foodcourt.app"
+OUT="$WORKSPACE/dist/offline/U See.app"
 DERIVED="$WORKSPACE/dist/DerivedData"
 
 MODELS=(yolo11x.pt yolo11s.pt osnet_x0_25_msmt17.pt)
 GGUF="Qwen3-8B-Q4_K_M.gguf"
-GGUF_SRC="$HOME/Library/Application Support/Foodcourt/models/$GGUF"
+GGUF_SRC="$HOME/Library/Application Support/usee/models/$GGUF"
 
 info() { print -P "%F{cyan}==>%f $1" }
 fail() { print -P "%F{red}GAGAL:%f $1" >&2; exit 1 }
@@ -26,11 +26,11 @@ fail() { print -P "%F{red}GAGAL:%f $1" >&2; exit 1 }
 
 # 1. Bangun aplikasi. Sandbox dan hardened runtime dimatikan lewat override,
 #    bukan lewat project.pbxproj, supaya setelan tim tidak ikut berubah.
-info "Membangun foodcourt (Release)…"
+info "Membangun U See (Release)…"
 rm -rf "$DERIVED"
 xcodebuild \
-  -project "$UI_ROOT/foodcourt.xcodeproj" \
-  -scheme foodcourt \
+  -project "$UI_ROOT/usee.xcodeproj" \
+  -scheme usee \
   -configuration Release \
   -derivedDataPath "$DERIVED" \
   ENABLE_APP_SANDBOX=NO \
@@ -42,9 +42,10 @@ xcodebuild \
   build > "$WORKSPACE/dist/xcodebuild.log" 2>&1 \
   || { tail -40 "$WORKSPACE/dist/xcodebuild.log"; fail "xcodebuild gagal — log lengkap di dist/xcodebuild.log" }
 
-BUILT=$(find "$DERIVED/Build/Products/Release" -maxdepth 1 -name "foodcourt.app" | head -1)
-[[ -n "$BUILT" ]] || fail "foodcourt.app tidak ditemukan di hasil build"
+BUILT=$(find "$DERIVED/Build/Products/Release" -maxdepth 1 -name "usee.app" | head -1)
+[[ -n "$BUILT" ]] || fail "usee.app tidak ditemukan di hasil build"
 
+mkdir -p "${OUT:h}"
 rm -rf "$OUT"
 cp -R "$BUILT" "$OUT"
 RES="$OUT/Contents/Resources"

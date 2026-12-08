@@ -128,7 +128,7 @@ struct ResultsView: View {
             Button("OK") { reloadMessage = nil }
         } message: { Text(reloadMessage ?? "") }
         .onChange(of: session.customZones) { _, zones in
-            if let folder = session.historyFolder { HistoryStore.saveZones(folder: folder, zones) }
+            if let folder = session.historyFolder { session.historyStore?.saveZones(folder: folder, zones) }
         }
     }
 
@@ -144,7 +144,7 @@ struct ResultsView: View {
                 .buttonStyle(.plain)
                 .help("Back to history list")
             }
-            SectionHeader(title: isHistory ? "Analysis History" : "Analysis Results", subtitle: subtitle)
+            SectionHeader(title: isHistory ? "Analysis History" : "Analysis Results", subtitle: subtitle, compact: isHistory)
             if !isHistory {
                 Button("New Analysis", systemImage: "plus") {
                     session.reset(); router.startNew()
@@ -155,7 +155,10 @@ struct ResultsView: View {
                 Button("Reload Detail Path Simulation") { reloadVisualization(path: true) }
                 Button("Reload Heatmap") { reloadVisualization(path: false) }
             } label: { Image(systemName: "ellipsis.circle") }
-            .menuStyle(.borderlessButton).fixedSize()
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Visualization options")
+            .fixedSize()
             .disabled(session.result == nil || reloadingVisual)
             Button("Export", systemImage: "square.and.arrow.up") { exportBundle() }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -196,8 +199,7 @@ struct ResultsView: View {
                         observations: result.observations.map { [Double($0.trackId), Double($0.point.x), Double($0.point.y), $0.t] })
                     let response: PathReloadResponse = try await sidecar.http.post("/visualizations/path", body: request, timeout: 900)
                     guard let url = URL(string: response.path), url.isFileURL else { throw URLError(.badURL) }
-                    if let folder = session.historyFolder {
-                        let directory = HistoryStore.folderURL(folder)
+                    if let folder = session.historyFolder, let directory = session.historyStore?.folderURL(folder) {
                         let name = "paths-reloaded-" + UUID().uuidString + ".mp4"
                         let target = directory.appendingPathComponent(name)
                         try FileManager.default.copyItem(at: url, to: target)
@@ -211,10 +213,13 @@ struct ResultsView: View {
                     } else { result.pathVideoURL = url }
                     reloadMessage = response.sampled ? "Path updated using saved observation samples. Original history and video are preserved." : "Path updated. Original history and video are preserved."
                 } else {
-                    let grid = result.heatmapGrid?.isValid == true ? result.heatmapGrid! : HeatmapGrid.fromSavedObservations(result.observations)
-                    guard let traffic = grid.image(mode: 0), let spent = grid.image(mode: 1) else { throw URLError(.cannotDecodeContentData) }
-                    result.preparedVisuals = PreparedResultVisuals(floorplan: result.preparedVisuals?.floorplan,
-                        footTraffic: traffic, timeSpent: spent, pathSummary: result.preparedVisuals?.pathSummary)
+                    let visuals = try await PreparedResultVisuals.prepare(
+                        result, floorplanURL: session.usesScaledCanvas ? nil : session.floorPlanURL,
+                        widthM: session.venueWidthM, heightM: session.venueHeightM)
+                    if let folder = session.historyFolder, let store = session.historyStore {
+                        try store.writePreparedVisuals(visuals, folder: folder)
+                    }
+                    result.preparedVisuals = visuals
                     reloadMessage = "Heatmap updated from saved data."
                 }
                 session.result = result
@@ -618,13 +623,7 @@ private struct HeatmapTab: View {
     @State private var mode = 0
     var body: some View {
         ZStack(alignment: .top) {
-            ZStack {
-                if let background = visuals?.floorplan { Image(nsImage: background).resizable() }
-                else { Color(hex: 0x0F1524) }
-                if let image = mode == 0 ? visuals?.footTraffic : visuals?.timeSpent {
-                    Image(decorative: image, scale: 1).resizable().interpolation(.high)
-                }
-            }
+            HeatmapContent(background: visuals?.floorplan, overlay: mode == 0 ? visuals?.footTraffic : visuals?.timeSpent)
             .overlay(alignment: .bottomTrailing) { HeatmapLegend(relative: true).padding(Space.s) }
             .help("Colors rank measured cell values across the whole floor plan. Faded edges show transparency, not lower activity.")
             Picker("", selection: $mode) {
@@ -633,6 +632,19 @@ private struct HeatmapTab: View {
             }
             .pickerStyle(.segmented).frame(width: 340).padding(6)
             .background(.ultraThinMaterial, in: Capsule()).padding(Space.s)
+        }
+    }
+}
+
+private struct HeatmapContent: View {
+    let background: NSImage?
+    let overlay: CGImage?
+
+    var body: some View {
+        ZStack {
+            if let background { Image(nsImage: background).resizable() }
+            else { Color(hex: 0x0F1524) }
+            if let overlay { Image(decorative: overlay, scale: 1).resizable().interpolation(.high) }
         }
     }
 }
@@ -670,6 +682,27 @@ struct PreparedResultVisuals {
     let footTraffic: CGImage?
     let timeSpent: CGImage?
     let pathSummary: CGImage?
+
+    func historyImages() throws -> [(name: String, data: Data)] {
+        guard let pathSummary else { throw URLError(.cannotDecodeContentData) }
+        func heatmap(_ overlay: CGImage?) throws -> CGImage {
+            let content = HeatmapContent(background: floorplan, overlay: overlay)
+                .frame(width: CGFloat(pathSummary.width), height: CGFloat(pathSummary.height))
+            guard let image = ImageRenderer(content: content).cgImage else { throw URLError(.cannotDecodeContentData) }
+            return image
+        }
+        let images = [
+            ("heatmap.png", try heatmap(footTraffic)),
+            ("heatmap_time_spent.png", try heatmap(timeSpent)),
+            ("path_summary.png", pathSummary)
+        ]
+        return try images.map { name, image in
+            guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            return (name, data)
+        }
+    }
 
     @MainActor
     static func prepare(_ result: AnalysisResult, floorplanURL: URL?, widthM: Double, heightM: Double) async throws -> PreparedResultVisuals {

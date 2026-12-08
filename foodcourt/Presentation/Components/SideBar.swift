@@ -8,6 +8,7 @@ import SwiftUI
 
 struct SideMenu: View {
     let current: AppSection
+    let canStartAnalysis: Bool
     let onSelect: (AppSection) -> Void
  
     var body: some View {
@@ -28,9 +29,12 @@ struct SideMenu: View {
             ForEach([AppSection.newAnalysis, .history], id: \.self) { section in
                 MenuRow(section: section, isActive: section == current)
                     .contentShape(Rectangle())
-                    .onTapGesture { onSelect(section) }
+                    .onTapGesture {
+                        if section == .history || canStartAnalysis { onSelect(section) }
+                    }
+                    .opacity(section == .newAnalysis && !canStartAnalysis ? 0.5 : 1)
             }
- 
+
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)

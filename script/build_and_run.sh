@@ -2,23 +2,26 @@
 set -euo pipefail
 
 MODE="${1:-run}"
-APP_NAME="foodcourt"
+APP_NAME="usee"
 BUNDLE_ID="com.tiara.foodcourt"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DERIVED_DIR="$ROOT_DIR/build"
-APP_BUNDLE="$DERIVED_DIR/Build/Products/Debug/$APP_NAME.app"
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+BUILD_ARGS=(
+    -project "$ROOT_DIR/usee.xcodeproj"
+    -scheme "$APP_NAME"
+    -configuration Debug
+    -destination "platform=macOS,arch=$(uname -m)"
+)
+
+# Resolve the product using Xcode's project and Derived Data settings.
+BUILD_DIR=$(xcodebuild "${BUILD_ARGS[@]}" -showBuildSettings | awk '/^[[:space:]]+TARGET_BUILD_DIR = / && !found { sub(/^[[:space:]]+TARGET_BUILD_DIR = /, ""); print; found=1 }')
+[[ -n "$BUILD_DIR" ]] || { echo "Could not find the Xcode build directory" >&2; exit 1; }
+APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 APP_BINARY="$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 
 pkill -x "$APP_NAME" >/dev/null 2>&1 || true
 
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-    xcodebuild \
-    -project "$ROOT_DIR/foodcourt.xcodeproj" \
-    -scheme "$APP_NAME" \
-    -configuration Debug \
-    -destination "platform=macOS,arch=arm64" \
-    -derivedDataPath "$DERIVED_DIR" \
-    build
+xcodebuild "${BUILD_ARGS[@]}" build
 
 open_app() {
     /usr/bin/open -n "$APP_BUNDLE"

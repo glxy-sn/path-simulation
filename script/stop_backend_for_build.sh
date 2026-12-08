@@ -21,7 +21,7 @@ for pid in $PIDS; do
         *) echo "error: Port $PORT belongs to an unrelated process ($pid). Stop it manually."; exit 1 ;;
     esac
     case "$backend_cwd" in
-        "$WORKSPACE/be/path-simulation"|"$WORKSPACE/"*.app/Contents/Resources/backend|*/DerivedData/foodcourt-*/Build/Products/*/foodcourt.app/Contents/Resources/backend) ;;
+        "$WORKSPACE/be/path-simulation"|"$WORKSPACE/"*.app/Contents/Resources/backend|*/DerivedData/foodcourt-*/Build/Products/*/foodcourt.app/Contents/Resources/backend|*/DerivedData/usee-*/Build/Products/*/usee.app/Contents/Resources/backend) ;;
         *) echo "error: Backend location is not owned by this project: $backend_cwd"; exit 1 ;;
     esac
     echo "Stopping previous backend PID $pid: $backend_cwd"

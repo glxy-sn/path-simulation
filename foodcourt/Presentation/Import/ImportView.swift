@@ -153,6 +153,19 @@ private struct ImportInspector: View {
                 }
             }
             .card()
+
+            HStack(alignment: .center, spacing: Space.s * scale) {
+                Text("Blur people in result videos")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                Toggle("Blur people in result videos", isOn: $session.blurPeople)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .labelsHidden()
+                    .fixedSize()
+            }
+            .card()
+
         }
     }
 

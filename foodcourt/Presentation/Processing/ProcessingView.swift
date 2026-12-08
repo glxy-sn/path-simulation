@@ -14,7 +14,7 @@ struct ProcessingView: View {
     @Environment(AppRouter.self) private var router
     @Environment(AnalysisSession.self) private var session
     @Environment(Sidecar.self) private var sidecar
-    @Environment(\.modelContext) private var modelContext
+    @Environment(HistoryLibrary.self) private var history
 
     @State private var stages = ProcessingStage.pipeline
     @State private var progress = 0.0
@@ -74,7 +74,14 @@ struct ProcessingView: View {
     }
 
     private func run() async {
+        guard !session.isProcessing else { return }
+        guard history.isConfigured, let selection = history.selection else {
+            errorMsg = "Choose a history folder before starting an analysis."
+            return
+        }
         errorMsg = nil
+        session.isProcessing = true
+        defer { session.isProcessing = false }
         let service = EngineProcessingService(api: EngineAPI(http: sidecar.http), sidecar: sidecar)
         do {
             for try await update in service.run(session) {
@@ -90,7 +97,7 @@ struct ProcessingView: View {
                                                          zones: session.customZones) { preparationMessage = $0 }
                     preparationMessage = nil
                     session.jobId = result.jobId
-                    await saveToHistory(result)
+                    try await saveToHistory(result, selection: selection)
                     session.result = result
                     progress = 1
                     for i in stages.indices { stages[i].state = .done }
@@ -102,29 +109,35 @@ struct ProcessingView: View {
         }
     }
 
-    private func saveToHistory(_ result: AnalysisResult) async {
+    private func saveToHistory(_ result: AnalysisResult, selection: HistoryLibrary.Selection) async throws {
         let folder = UUID().uuidString
         let saved = SavedAnalysis(from: session, result: result)
         let floorSrc = session.usesScaledCanvas ? nil : session.floorPlanURL
-        HistoryStore.writeMeta(saved, folder: folder, floorPlanSource: floorSrc)
+        let store = selection.store
+        try store.writeMeta(saved, folder: folder, floorPlanSource: floorSrc)
 
         var arts: [(name: String, url: URL)] = []
-        if let u = result.heatmapURL, let f = saved.heatmapFile { arts.append((f, u)) }
+        if let visuals = result.preparedVisuals {
+            try store.writePreparedVisuals(visuals, folder: folder)
+            if let u = result.heatmapURL { arts.append(("heatmap_backend.png", u)) }
+        } else if let u = result.heatmapURL, let f = saved.heatmapFile { arts.append((f, u)) }
         if let u = result.pathVideoURL, let f = saved.pathVideoFile { arts.append((f, u)) }
         if let u = result.combinedVideoURL, let f = saved.combinedVideoFile { arts.append((f, u)) }
         if let u = result.fusionDiagnosticsURL, let f = saved.fusionDiagnosticsFile { arts.append((f, u)) }
+        arts.append(contentsOf: result.rawFiles.map { (name: $0.key.rawValue, url: $0.value) })
         for (i, ov) in result.overlayVideos.enumerated() where i < saved.overlays.count {
             arts.append((saved.overlays[i].file, ov.url))
         }
 
         let rec = AnalysisRecord(from: session, result: result)
         rec.folder = folder
-        modelContext.insert(rec)
-        try? modelContext.save()
+        selection.container.mainContext.insert(rec)
+        try selection.container.mainContext.save()
         session.historyFolder = folder   // agar edit zona di Hasil ikut tersimpan
+        session.historyStore = store
 
         let artsCopy = arts
-        await Task.detached { await HistoryStore.downloadArtifacts(artsCopy, folder: folder) }.value
+        await Task.detached { await store.downloadArtifacts(artsCopy, folder: folder) }.value
     }
 
     private func applyStage(_ name: String, _ fraction: Double) {
