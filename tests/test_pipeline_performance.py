@@ -27,6 +27,19 @@ def test_camera_cache_roundtrip_and_corruption(tmp_path):
     assert cache.load('a') is None
 
 
+def test_bev_trail_disappears_when_track_is_not_visible():
+    background = np.zeros((80, 80, 3), dtype=np.uint8)
+    tracks = {1: [(0.0, 2, 2), (0.2, 7, 2)], 2: [(0.0, 2, 6), (0.4, 7, 6)]}
+    trail = TrailRenderer(tracks, SimpleNamespace(widthM=10, heightM=10), 80, 80, background)
+
+    both_visible = trail.visible_frame(0.2, {1, 2})
+    second_visible = trail.visible_frame(0.4, {2})
+    assert np.any(both_visible[:30])
+    assert not np.any(second_visible[:30])
+    assert np.any(second_visible[38:])
+    np.testing.assert_array_equal(trail.visible_frame(0.6, set()), background)
+
+
 def test_incremental_trail_only_draws_new_segments():
     obs = {1:[(0,0,0),(1,1,1),(2,2,2)]}
     trail = TrailRenderer(obs,SimpleNamespace(widthM=3,heightM=3),30,30,np.zeros((30,30,3),np.uint8))

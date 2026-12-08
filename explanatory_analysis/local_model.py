@@ -13,7 +13,7 @@ from typing import Any, Callable
 MODEL_REPO = "Qwen/Qwen3-8B-GGUF"
 MODEL_FILENAME = "Qwen3-8B-Q4_K_M.gguf"
 MODEL_DISPLAY_NAME = "Qwen3-8B-Q4_K_M"
-DEFAULT_MODEL_DIR = Path.home() / "Library/Application Support/Foodcourt/models"
+DEFAULT_MODEL_DIR = Path.home() / "Library/Application Support/usee/models"
 
 
 def _default_download(repo_id: str, filename: str, cache_dir: Path) -> Path:

@@ -81,6 +81,7 @@ class CameraInput(BaseModel):
 
 class JobOptions(BaseModel):
     renderVideos: bool = True
+    blurPeople: bool = True
 
 
 class JobRequest(BaseModel):
@@ -137,6 +138,9 @@ class Artifacts(BaseModel):
     combinedVideo: Optional[str] = None
     overlayVideos: list[OverlayVideo] = Field(default_factory=list)
     fusionDiagnostics: Optional[str] = None
+    trajectoryCsv: Optional[str] = None
+    performance: Optional[str] = None
+    renderReplay: Optional[str] = None
 
 
 class HeatBlobOut(BaseModel):

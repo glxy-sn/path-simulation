@@ -23,7 +23,7 @@ def _default_device() -> str:
 
 
 def _workdir() -> Path:
-    raw = os.getenv("PRISM_WORKDIR", "~/Library/Application Support/Foodcourt/work")
+    raw = os.getenv("PRISM_WORKDIR", "~/Library/Application Support/usee/work")
     return Path(raw).expanduser().resolve()
 
 
